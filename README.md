@@ -54,6 +54,8 @@ wrp
 wrp -h                             # Show help
 
 wrp monitors                       # Show monitor info
+wrp sysinfo                        # Show system, CPU, memory and disk info
+wrp sysinfo cpu                    # Same, plus live CPU usage (~200 ms slower)
 wrp audio                          # Toggle HDMI/Headset
 wrp audio show                     # Show current sinks
 wrp sunshine                       # Show status
@@ -160,7 +162,8 @@ src/matuwrap/
 │   ├── hue.py
 │   ├── install.py
 │   ├── monitors.py
-│   └── sunshine.py
+│   ├── sunshine.py
+│   └── sysinfo.py
 ├── core/
 │   ├── __init__.py
 │   ├── colors.py
