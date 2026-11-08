@@ -52,6 +52,7 @@ Alternative: Makefile
 ```bash
 wrp
 wrp -h                             # Show help
+wrp <command> -h                   # Show help for one command
 
 wrp monitors                       # Show monitor info
 wrp sysinfo                        # Show system, CPU, memory and disk info

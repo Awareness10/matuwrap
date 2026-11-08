@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import os
-import requests
 from pathlib import Path
 from typing import Any
 from dotenv import load_dotenv
+
+# Lazy: `wrp -h` imports this module for its help text and never talks to the bridge
+lazy import requests
 
 from matuwrap.core.colors import get_colors
 from matuwrap.core.notify import notify

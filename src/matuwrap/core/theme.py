@@ -1,9 +1,11 @@
 """Centralized Rich theme and styled output helpers with matugen colors."""
 
 from rich.console import Console
-from rich.table import Table
-from rich.panel import Panel
 from rich.theme import Theme
+
+# Only used by create_table() / print_panel()
+lazy from rich.table import Table
+lazy from rich.panel import Panel
 
 from matuwrap.core.colors import get_colors
 
