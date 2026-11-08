@@ -212,14 +212,28 @@ class TestSystemInfoPerformance(unittest.TestCase):
         """CPU usage has inherent delay but should be reasonable."""
         from matuwrap.wrp_native import cpu_usage
 
-        # CPU usage requires a 100ms sleep internally for sampling
+        # Sampling waits sysinfo's minimum update interval (200ms on Linux)
         start = time.perf_counter()
         cpu_usage()
         ms = (time.perf_counter() - start) * 1000
 
-        # Should be around 100-150ms due to internal sampling delay
-        self.assertGreater(ms, 90, "CPU usage should include sampling delay")
-        self.assertLess(ms, 200, "CPU usage should not exceed 200ms")
+        self.assertGreater(ms, 190, "CPU usage should include sampling delay")
+        self.assertLess(ms, 300, "CPU usage should not exceed 300ms")
+
+    def test_cpu_usage_reports_load(self):
+        """CPU usage should be non-zero while a process is busy."""
+        from matuwrap.wrp_native import cpu_usage
+
+        busy = subprocess.Popen([sys.executable, "-c", "while True: pass"])
+        try:
+            time.sleep(0.05)
+            usage = cpu_usage()
+        finally:
+            busy.kill()
+            busy.wait()
+
+        self.assertGreater(usage, 0.0)
+        self.assertLessEqual(usage, 100.0)
 
 
 class TestCommandDiscoveryPerformance(unittest.TestCase):

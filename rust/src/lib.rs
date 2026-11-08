@@ -234,14 +234,14 @@ fn run_matugen(wallpaper_path: &str) -> Option<HashMap<String, String>> {
 /// Returns a dict of color_name -> hex_value.
 /// Returns None if matugen fails (caller should use defaults).
 #[pyfunction]
-fn get_cached_colors(py: Python<'_>, wallpaper_path: &str) -> PyResult<Option<PyObject>> {
+fn get_cached_colors(py: Python<'_>, wallpaper_path: &str) -> PyResult<Option<Py<PyAny>>> {
     // aw-shell's palette first, then our cache, then a fresh matugen run
     if let Some(colors) = load_aw_shell_colors().or_else(|| load_cache(wallpaper_path)) {
         let dict = PyDict::new(py);
         for (k, v) in colors {
             dict.set_item(k, v)?;
         }
-        return Ok(Some(dict.into()));
+        return Ok(Some(dict.into_any().unbind()));
     }
 
     // Run matugen
@@ -258,7 +258,7 @@ fn get_cached_colors(py: Python<'_>, wallpaper_path: &str) -> PyResult<Option<Py
     for (k, v) in colors {
         dict.set_item(k, v)?;
     }
-    Ok(Some(dict.into()))
+    Ok(Some(dict.into_any().unbind()))
 }
 
 /// Invalidate the color cache.
@@ -390,11 +390,19 @@ fn set_default_sink(sink_id: u32) -> PyResult<bool> {
 // System info
 // ============================================================================
 
+fn sysinfo_err(e: sysinfo::Error) -> PyErr {
+    pyo3::exceptions::PyOSError::new_err(format!("sysinfo: {e}"))
+}
+
 /// Get system memory info: (total_bytes, used_bytes, available_bytes)
 #[pyfunction]
 fn memory_info() -> PyResult<(u64, u64, u64)> {
-    use sysinfo::System;
-    let sys = System::new_all();
+    use sysinfo::{MemoryRefreshKind, RefreshKind, System};
+    // RAM only: new_all() would also scan every process (and its threads/GPU stats)
+    let sys = System::new_with_specifics(
+        RefreshKind::nothing().with_memory(MemoryRefreshKind::nothing().with_ram()),
+    )
+    .map_err(sysinfo_err)?;
     let total = sys.total_memory();
     let used = sys.used_memory();
     let available = sys.available_memory();
@@ -404,14 +412,13 @@ fn memory_info() -> PyResult<(u64, u64, u64)> {
 /// Get CPU usage as percentage (0.0 - 100.0)
 #[pyfunction]
 fn cpu_usage() -> PyResult<f32> {
-    use sysinfo::System;
-    let mut sys = System::new();
+    use sysinfo::{MINIMUM_CPU_UPDATE_INTERVAL, System};
+    let mut sys = System::new().map_err(sysinfo_err)?;
     sys.refresh_cpu_usage();
-    std::thread::sleep(std::time::Duration::from_millis(100));
+    // sysinfo ignores refreshes closer together than this, which would leave usage at 0
+    std::thread::sleep(MINIMUM_CPU_UPDATE_INTERVAL);
     sys.refresh_cpu_usage();
-    let usage: f32 =
-        sys.cpus().iter().map(|c| c.cpu_usage()).sum::<f32>() / sys.cpus().len() as f32;
-    Ok(usage)
+    Ok(sys.global_cpu_usage())
 }
 
 // ============================================================================
