@@ -1,7 +1,9 @@
 """Tests for matuwrap.core.hyprland module."""
 
 import unittest
+from unittest import mock
 
+from matuwrap.core import hyprland
 from matuwrap.core.hyprland import TRANSFORMS, is_rotated, swap_if_rotated
 
 
@@ -143,6 +145,40 @@ class TestSwapIfRotated(unittest.TestCase):
         w, h = swap_if_rotated(3840, 2160, 3)
         self.assertEqual((w, h), (2160, 3840))
 
+
+
+class TestNativeIpc(unittest.TestCase):
+    """Queries go through the native module; its errors become HyprlandError."""
+
+    def test_query_json_parses_native_output(self):
+        with mock.patch.object(hyprland, "_native_hyprctl_json", return_value='[{"name": "DP-1"}]') as native:
+            self.assertEqual(hyprland.get_monitors(), [{"name": "DP-1"}])
+        native.assert_called_once_with("monitors")
+
+    def test_run_hyprctl_joins_args(self):
+        with mock.patch.object(hyprland, "_native_hyprctl", return_value="ok") as native:
+            self.assertEqual(hyprland._run_hyprctl("dispatch", "workspace", "2"), "ok")
+        native.assert_called_once_with("dispatch workspace 2")
+
+    def test_native_errors_become_hyprland_error(self):
+        errors = (
+            RuntimeError("HYPRLAND_INSTANCE_SIGNATURE not set"),
+            ConnectionError("Failed to connect to Hyprland socket"),
+            OSError("broken pipe"),
+        )
+        for error in errors:
+            with self.subTest(error=type(error).__name__):
+                with mock.patch.object(hyprland, "_native_hyprctl_json", side_effect=error):
+                    with self.assertRaisesRegex(hyprland.HyprlandError, str(error)):
+                        hyprland.get_monitors()
+                with mock.patch.object(hyprland, "_native_hyprctl", side_effect=error):
+                    with self.assertRaisesRegex(hyprland.HyprlandError, str(error)):
+                        hyprland._run_hyprctl("version")
+
+    def test_invalid_json_becomes_hyprland_error(self):
+        with mock.patch.object(hyprland, "_native_hyprctl_json", return_value="not json"):
+            with self.assertRaises(hyprland.HyprlandError):
+                hyprland.get_monitors()
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,22 +1,10 @@
-"""Hyprland IPC wrapper using native socket communication."""
+"""Hyprland IPC via the native socket client."""
 
-from collections.abc import Callable
 from typing import Any
 import json
-import subprocess
-import logging
 
-logger = logging.getLogger(__name__)
+from matuwrap.wrp_native import hyprctl as _native_hyprctl, hyprctl_json as _native_hyprctl_json
 
-_native_hyprctl: Callable[[str], str] | None = None
-_native_hyprctl_json: Callable[[str], str] | None = None
-_USE_NATIVE = False
-
-try:
-    from matuwrap.wrp_native import hyprctl as _native_hyprctl, hyprctl_json as _native_hyprctl_json
-    _USE_NATIVE = True
-except ImportError:
-    logger.warning("Native module unavailable, using subprocess fallback (slower)")
 
 class HyprlandError(Exception):
     """Raised when hyprctl command fails."""
@@ -61,42 +49,33 @@ def swap_if_rotated(width: int, height: int, transform: int) -> tuple[int, int]:
 
 
 def _run_hyprctl(*args: str) -> str:
-    """Run hyprctl with arguments and return output."""
-    if _USE_NATIVE and _native_hyprctl is not None:
-        command = " ".join(args)
-        return _native_hyprctl(command)
-    
-    # Fallback: use subprocess
-    result = subprocess.run(
-        ["hyprctl", *args],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        raise HyprlandError(result.stderr.strip() or "hyprctl command failed")
-    return result.stdout
+    """Send a command over the Hyprland socket and return the raw reply."""
+    try:
+        return _native_hyprctl(" ".join(args))
+    except (RuntimeError, OSError) as e:  # no HYPRLAND_INSTANCE_SIGNATURE / socket errors
+        raise HyprlandError(str(e)) from e
 
 
 def _query_json(*args: str) -> Any:
-    """Run hyprctl with -j flag and parse JSON output."""
-    if _USE_NATIVE and _native_hyprctl_json is not None:
-        command = " ".join(args)
-        try:
-            return json.loads(_native_hyprctl_json(command))
-        except json.JSONDecodeError as e:
-            raise HyprlandError(f"Invalid JSON from hyprctl: {e}")
-
-    # Fallback: use subprocess
-    output = _run_hyprctl("-j", *args)
+    """Send a command with JSON output and parse the reply."""
+    try:
+        output = _native_hyprctl_json(" ".join(args))
+    except (RuntimeError, OSError) as e:
+        raise HyprlandError(str(e)) from e
     try:
         return json.loads(output)
     except json.JSONDecodeError as e:
-        raise HyprlandError(f"Invalid JSON from hyprctl: {e}")
+        raise HyprlandError(f"Invalid JSON from hyprctl: {e}") from e
 
 
 def get_monitors() -> list[dict]:
     """Get list of all monitors with their properties."""
     return _query_json("monitors")
+
+
+def get_version() -> dict:
+    """Get Hyprland version info (version, tag, commit, ...)."""
+    return _query_json("version")
 
 
 def get_active_workspace() -> dict:

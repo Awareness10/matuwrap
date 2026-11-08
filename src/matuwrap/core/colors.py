@@ -1,21 +1,11 @@
 """Dynamic color generation using matugen with native caching."""
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from matuwrap.wrp_native import get_cached_colors
+
 WALLPAPER_PATH = Path.home() / ".current.wall"
-
-_native_get_colors: Callable[[str], dict[str, str]] | None = None
-_USE_NATIVE = False
-
-# Try native implementation
-try:
-    from matuwrap.wrp_native import get_cached_colors as _native_get_colors # type: ignore
-    _USE_NATIVE = True
-except ImportError:
-    _USE_NATIVE = False
-    _native_get_colors = None  # type: ignore[assignment]
 
 
 @dataclass
@@ -82,23 +72,15 @@ class Colors:
 def get_colors(wallpaper: Path | None = None) -> Colors:
     """Get color scheme from wallpaper using matugen.
 
-    Uses native Rust implementation with mtime-based caching.
-    Falls back to default colors if matugen unavailable or fails.
+    Uses the native module's cache (keyed by wallpaper target + mtime).
+    Falls back to default colors if there is no wallpaper or matugen fails.
     """
     path = wallpaper or WALLPAPER_PATH
 
     if not path.exists():
         return Colors.default()
 
-    resolved = str(path.resolve())
-
-    if _USE_NATIVE:
-        if _native_get_colors is None:
-            return Colors.default()
-        colors = _native_get_colors(resolved)
-        if colors is not None:
-            return Colors.from_dict(colors)  # type: ignore
+    colors = get_cached_colors(str(path.resolve()))
+    if colors is None:
         return Colors.default()
-
-    # Fallback: no native, no matugen subprocess (removed for performance)
-    return Colors.default()
+    return Colors.from_dict(colors)

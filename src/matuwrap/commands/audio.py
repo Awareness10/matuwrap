@@ -3,22 +3,10 @@
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING
 
 from matuwrap.core.notify import notify
 from matuwrap.core.theme import console, print_header, print_success, print_error, fmt
-
-# Try native implementation
-try:
-    from matuwrap.wrp_native import get_audio_sinks, set_default_sink, AudioSink
-    _USE_NATIVE = True
-except ImportError:
-    _USE_NATIVE = False
-    get_audio_sinks = None  # type: ignore[assignment]
-    set_default_sink = None  # type: ignore[assignment]
-
-if TYPE_CHECKING:
-    from matuwrap.wrp_native import AudioSink
+from matuwrap.wrp_native import AudioSink, get_audio_sinks, set_default_sink
 
 COMMAND = {
     "description": "Toggle audio between HDMI/Headset",
@@ -41,10 +29,6 @@ def _toggle(
     headset_pattern: str = r"HyperX|Headset",
 ) -> int:
     """Toggle between HDMI and headset audio sinks."""
-    if not _USE_NATIVE or get_audio_sinks is None or set_default_sink is None:
-        print_error("Native module not available")
-        return 1
-
     sinks = get_audio_sinks()
     hdmi = _find_sink(sinks, hdmi_pattern)
     headset = _find_sink(sinks, headset_pattern)
@@ -80,10 +64,6 @@ def _toggle(
 
 def _show() -> int:
     """Show current audio sink status."""
-    if not _USE_NATIVE or get_audio_sinks is None:
-        print_error("Native module not available")
-        return 1
-
     sinks = get_audio_sinks()
     print_header("Audio Sinks")
 
