@@ -287,12 +287,14 @@ def _find_insert_point(lines: list[str]) -> int:
     """Find the best insertion point — after the last PATH/export setup.
 
     The matuwrap script calls `wrp` which lives in ~/.local/bin, so it must
-    be sourced *after* all PATH exports to ensure `command -v wrp` succeeds.
+    be sourced *after* all PATH exports to ensure `command -v wrp` succeeds,
+    and after any MW_FF_* export: the script runs ff at shell startup, which
+    reads the fastfetch logo settings.
     """
-    # After the last line that modifies PATH
+    # After the last line that modifies PATH or sets a fastfetch logo option
     last_path = None
     for i, line in enumerate(lines):
-        if re.search(r"\bPATH\b", line) and not line.strip().startswith("#"):
+        if re.search(r"\bPATH\b|\bMW_FF_\w+=", line) and not line.strip().startswith("#"):
             last_path = i
     if last_path is not None:
         return last_path + 1
