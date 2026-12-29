@@ -5,84 +5,74 @@
   </picture>
 </h1>
 
-Hyprland system utilities with matugen-themed output and native Rust acceleration.
+<p align="center">Hyprland tools for the terminal, in the colors of your wallpaper.</p>
 
-![Image 1](assets/img/wrp1.png)
-![Image 2](assets/img/monitors1.png)
+![wrp monitors with three different wallpapers](assets/img/palettes.webp)
+
+The colors come from [matugen](https://github.com/InioX/matugen), or from
+[Aw-Shell](https://github.com/Awareness10/Aw-Shell) if you use it. Change the wallpaper and the next
+command follows. The slow parts are written in Rust, so most commands finish in about 30 ms.
 
 ## Install
-
-Requires Rust toolchain and [maturin](https://github.com/PyO3/maturin).
-
-```bash
-# Sync dependencies
-uv sync
-
-# Build and install
-uv run maturin build --release
-uv tool install .
-```
-
-Or straight from GitHub (still needs the Rust toolchain; uv builds the native module via maturin):
 
 ```bash
 uv tool install git+https://github.com/Awareness10/matuwrap
 ```
 
-For development:
+This builds the Rust module, so you need [uv](https://docs.astral.sh/uv/) and a
+[Rust toolchain](https://rustup.rs). It runs on Python 3.15, which uv downloads if it is missing.
+
+| For | You need |
+|---|---|
+| Colors | matugen, and your wallpaper (or a link to it) at `~/.current.wall` |
+| `wrp monitors` | Hyprland |
+| `wrp audio` | PipeWire with `wpctl` |
+| `wrp sunshine` | Sunshine as a systemd user service |
+| `wrp hue` | A Philips Hue bridge |
+
+Without a wallpaper or matugen, the colors are Tokyo Night.
+
+## Commands
+
+<img src="assets/img/sysinfo.webp" alt="wrp sysinfo cpu" width="520">
+
+| Command | What it does |
+|---|---|
+| `wrp monitors` | Monitors with resolution, position, scale and workspace |
+| `wrp sysinfo` | System, CPU, memory and disks. Add `cpu` for live usage, which takes 200 ms more |
+| `wrp audio` | Switches the sound between HDMI and headset. `show` lists the outputs |
+| `wrp sunshine` | Status of Sunshine. Also `start`, `stop`, `restart` and `logs` |
+| `wrp sunshine monitor DP-1` | Chooses the monitor to stream. `monitors` lists them |
+| `wrp get_colors` | The main color. `--json` gives the full palette |
+| `wrp hue` | Philips Hue lights, see below |
+| `wrp install bash` | Prompt and fastfetch in the same colors, see below |
+
+`wrp` lists every command, and `wrp <command> -h` explains one.
+
+`wrp audio` finds the two outputs by name. The names are at the top of `toggle` in
+[`audio.py`](src/matuwrap/commands/audio.py), and set for my hardware.
+
+### Philips Hue
+
+Set `HUE_BRIDGE_IP` and `HUE_USERNAME` in your environment first.
 
 ```bash
-# Sync dependencies
-uv sync
-
-# Build and run
-uv run maturin develop --release   # Build + install to local .venv
-uv run wrp monitors                # Run from .venv
-```
-
-Alternative: Makefile
-
-| Command              | Description                             |
-| -------------------- | --------------------------------------- |
-| `make test`          | Run tests with verbose output           |
-| `make coverage`      | Run tests + terminal coverage report    |
-| `make coverage-html` | Run tests + open html-report in Browser |
-| `make build`         | Release build (maturin)                 |
-| `make dev`           | Dev build (maturin)                     |
-| `make clean`         | Remove build artifacts                  |
-
-
-## Usage
-
-```bash
-wrp
-wrp -h                             # Show help
-wrp <command> -h                   # Show help for one command
-
-wrp monitors                       # Show monitor info
-wrp sysinfo                        # Show system, CPU, memory and disk info
-wrp sysinfo cpu                    # Same, plus live CPU usage (~200 ms slower)
-wrp audio                          # Toggle HDMI/Headset
-wrp audio show                     # Show current sinks
-wrp sunshine                       # Show status
-wrp sunshine start|stop            # Control service
-wrp sunshine monitors              # List capture monitors
-wrp sunshine monitor DP-1          # Set capture monitor
-wrp hue                            # Same as wrp hue list
-wrp hue <on/off> <id>              # Turn on light <id>
-wrp hue color <id> "<HEX>"         # Set color "<HEX>" for light <id>
-wrp hue brightness <id> <percent>  # Set brightness <percent> for light <id>
-wrp hue theme <id>                 # Set color to THEME_PRIMARY for light <id>
-wrp get_colors                     # Get primary color from theme
-wrp get_colors ps1                 # Get PS1 prompt precomputed with style
-wrp get_colors --json              # Full palette as JSON (swatches in a terminal, plain when piped)
-wrp hue gui                        # Open graphical user interface
-wrp install bash                   # Install bash PS1 + fastfetch integration
+wrp hue                      # list the lights
+wrp hue on 1                 # or off
+wrp hue brightness 1 200     # 0 to 254
+wrp hue color 1 "#ff8800"
+wrp hue temp 1 300           # 153 to 500
+wrp hue theme 1              # the main color of your wallpaper
+wrp hue gui                  # a window with all lights
 ```
 
 ## Shell integration
 
-`wrp install bash` writes `~/.config/matuwrap/scripts/matuwrap` and sources it
+```bash
+wrp install bash
+```
+
+This writes `~/.config/matuwrap/scripts/matuwrap` and sources it
 from `~/.bashrc`. It colors the PS1 (git + venv aware) and fastfetch with the
 current palette, and runs `ff` (fastfetch, if installed) on shell startup.
 
@@ -106,43 +96,54 @@ ff-toggle       # switch the saved mode between text and image
 - A leading `~/` is expanded even if the value is quoted.
 - The saved mode lives in `${XDG_STATE_HOME:-~/.local/state}/matuwrap/ff-logo`.
 
-## Performance
+## Speed
 
-Native Rust module (`wrp_native`) provides significant speedups:
+Measured on a Ryzen 7 7700X, median of repeated runs:
 
-| Operation | Before | After | Speedup |
-|-----------|--------|-------|---------|
-| Matugen colors (cached) | 345ms | 0.02ms | ~15,000x |
-| Hyprland IPC | 2.1ms | 0.05ms | ~40x |
+| | Without matuwrap's Rust module | With it |
+|---|---|---|
+| Palette of the wallpaper | 246 ms (`matugen`) | 0.01 ms (cached) |
+| Ask Hyprland for the monitors | 2.4 ms (`hyprctl`) | 0.04 ms (socket) |
 
-- **Color caching**: Matugen results cached to `~/.cache/matuwrap/colors.json`, keyed on the wallpaper symlink's resolved target and its mtime; matugen runs with `--dry-run`, so it never re-applies your templates or wallpaper
-- **Hyprland IPC**: Direct Unix socket communication instead of spawning `hyprctl`
+- The palette is cached until the wallpaper changes. matugen runs with `--dry-run`, so it never
+  applies your templates again.
+- Heavy Python modules load only when a command needs them. `wrp get_colors`, which the prompt runs,
+  takes 16 ms in total.
 
-## Adding Commands
+## Development
 
-Create a file in `src/matuwrap/commands/`:
+```bash
+git clone https://github.com/Awareness10/matuwrap && cd matuwrap
+uv sync
+make dev                     # build the Rust module into .venv
+uv run --no-sync wrp monitors
+make test
+```
+
+`make coverage` prints a coverage report, and `make build` installs your copy as `wrp`.
+
+### Add a command
+
+Put a file in `src/matuwrap/commands/`. It works right away as `wrp mycommand`, with `--help`
+made from `COMMAND`.
 
 ```python
 # src/matuwrap/commands/mycommand.py
-"""Short description."""
+from matuwrap.core.theme import print_success
 
 COMMAND = {
     "description": "What this command does",
-    "args": "<arg>",       # optional
-    "subcommands": [       # optional
-        ("sub", "<arg>", "Subcommand description"),
+    "subcommands": [                      # optional
+        ("sub", "<arg>", "What sub does"),
     ],
 }
 
 def run(*args: str) -> int:
-    if args and args[0] == "sub":
-        return do_sub(args[1])
-    return do_default()
+    print_success("It works")
+    return 0
 ```
 
-Auto-discovered. Available immediately as `wrp mycommand`.
-
-## Theme Helpers
+### Theme helpers
 
 Import from `matuwrap.core.theme`:
 
@@ -154,43 +155,3 @@ Import from `matuwrap.core.theme`:
 | `fmt(value, unit="")` | Type-aware formatting |
 | `create_table(*columns)` | Styled tables |
 | `console` | Rich console instance |
-
-## Architecture
-
-```
-src/matuwrap/
-├── assets/
-│   └── img/
-├── commands/
-│   ├── __init__.py
-│   ├── .env
-│   ├── audio.py
-│   ├── get_colors.py
-│   ├── hue.py
-│   ├── install.py
-│   ├── monitors.py
-│   ├── sunshine.py
-│   └── sysinfo.py
-├── core/
-│   ├── __init__.py
-│   ├── colors.py
-│   ├── hyprland.py
-│   ├── notify.py
-│   ├── systemd.py
-│   └── theme.py
-├── gui/
-│   ├── __init__.py
-│   └── hue_gui.py
-├── cli.py
-├── __init__.py
-├── py.typed
-├── wrp_native.cpython-314-x86_64-linux-gnu.so (*)
-└── wrp_native.pyi
-
-rust/
-├── src
-│   └── lib.rs
-├── Cargo.lock
-└── Cargo.toml 
-```
-(\*) *generated file*
