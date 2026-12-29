@@ -1,4 +1,9 @@
-# matuwrap
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/img/logo-dark.svg">
+    <img src="assets/img/logo-light.svg" alt="matuwrap" width="520">
+  </picture>
+</h1>
 
 Hyprland system utilities with matugen-themed output and native Rust acceleration.
 
