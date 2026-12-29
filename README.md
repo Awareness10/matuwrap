@@ -49,7 +49,7 @@ Without a wallpaper or matugen, the colors are Tokyo Night.
 
 `wrp` lists every command, and `wrp <command> -h` explains one.
 
-`wrp audio` finds the two outputs by name. The names are at the top of `toggle` in
+`wrp audio` finds the two outputs by name. The names are at the top of `_toggle` in
 [`audio.py`](src/matuwrap/commands/audio.py), and set for my hardware.
 
 ### Philips Hue
