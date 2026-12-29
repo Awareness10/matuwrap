@@ -112,6 +112,43 @@ class TestInstallBash(unittest.TestCase):
         )
         self.assertIn(f"Patched    {self.bashrc}", self._messages())
 
+    def test_source_line_goes_after_fastfetch_logo_exports(self):
+        # MW_FF_* set after the PATH line must still be set when the script
+        # runs ff at shell startup
+        self.bashrc.write_text(
+            'export PATH="$HOME/.local/bin:$PATH"\n'
+            "export MW_FF_LOGO=~/logo.txt\n"
+            "export MW_FF_IMAGE=~/logo.png\n"
+            "alias ll='ls -l'\n"
+        )
+        install.run("bash")
+        lines = self.bashrc.read_text().splitlines()
+        self.assertEqual(lines.count(self.source_line), 1)
+        # Right after the exports (the block is a blank line, a comment, the line)
+        self.assertEqual(lines.index(self.source_line), lines.index("export MW_FF_IMAGE=~/logo.png") + 3)
+
+    def test_source_line_before_fastfetch_logo_export_is_moved(self):
+        self.bashrc.write_text(
+            'export PATH="$HOME/.local/bin:$PATH"\n'
+            f"# matuwrap shell integration\n{self.source_line}\n"
+            "export MW_FF_LOGO=~/logo.txt\n"
+        )
+        install.run("bash")
+        lines = self.bashrc.read_text().splitlines()
+        self.assertEqual(lines.count(self.source_line), 1)
+        self.assertGreater(lines.index(self.source_line), lines.index("export MW_FF_LOGO=~/logo.txt"))
+        self.assertIn(f"Patched    {self.bashrc}", self._messages())
+
+    def test_commented_fastfetch_logo_export_is_ignored(self):
+        self.bashrc.write_text(
+            'export PATH="$HOME/.local/bin:$PATH"\n'
+            "# export MW_FF_LOGO=~/logo.txt\n"
+        )
+        install.run("bash")
+        lines = self.bashrc.read_text().splitlines()
+        # Right after the PATH line, above the commented export
+        self.assertEqual(lines.index(self.source_line), 3)
+
     def test_second_run_after_create_is_unchanged(self):
         install.run("bash")
         created = self.bashrc.read_text()
