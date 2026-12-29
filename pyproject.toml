@@ -1,6 +1,6 @@
 [project]
 name = "matuwrap"
-version = "0.3.0"
+version = "0.3.1"
 description = "Hyprland system utilities with matugen-themed output"
 readme = "README.md"
 requires-python = ">=3.15"
