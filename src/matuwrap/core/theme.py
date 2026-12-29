@@ -33,6 +33,14 @@ def _build_theme() -> Theme:
             "bool_on": f"bold {_colors.secondary}",
             "bool_off": f"{_colors.outline_variant}",
             "unit": f"{_colors.outline}",
+            # rich.json highlighting (wrp get_colors --json)
+            "json.key": f"bold {_colors.primary}",
+            "json.str": f"{_colors.on_surface}",
+            "json.brace": f"{_colors.outline}",
+            "json.number": f"{_colors.tertiary}",
+            "json.bool_true": f"{_colors.secondary}",
+            "json.bool_false": f"{_colors.outline_variant}",
+            "json.null": f"italic {_colors.outline}",
         }
     )
 

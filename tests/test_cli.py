@@ -155,6 +155,12 @@ class TestLazyImports(unittest.TestCase):
         self.assertNotIn("rich", modules)
         self.assertNotIn("matuwrap.core.theme", modules)
 
+    def test_get_colors_json_piped_skips_rich(self):
+        """Scripts read `get_colors --json`; rich loads only for a terminal."""
+        modules = _modules_after("from matuwrap import cli; cli.main(['get_colors', '--json'])")
+        self.assertIn("matuwrap.commands.get_colors", modules)
+        self.assertNotIn("rich", modules)
+
     def test_overview_help_skips_requests(self):
         """`wrp -h` imports every command for its metadata; hue's HTTP client stays unloaded."""
         modules = _modules_after("from matuwrap import cli; cli.main(['-h'])")

@@ -1,13 +1,20 @@
 """Matugen cached colors json command."""
+import json
+import re
+import sys
 from pathlib import Path
 
 from matuwrap.wrp_native import get_cached_colors
-#from matuwrap.core.theme import console, print_header, print_kv, print_error, fmt
+
+# Only for --json in a terminal: scripts and the shell prompt never load rich
+lazy from rich.json import JSON
+lazy from matuwrap.core.theme import console
 
 COMMAND = {
     "description": "Get cached wallpaper color",
     "subcommands": [
         ("ps1", "", "Output bash PS1 fragment with matugen colors"),
+        ("--json", "", "Output the full palette as JSON (highlighted in a terminal)"),
     ],
 }
 
@@ -64,7 +71,42 @@ def ps1() -> str:
 
     return "".join(parts)
 
+_HEX_STRING = re.compile(r'"(#[0-9a-fA-F]{6})"')
+
+
+def _readable_on(hex_color: str) -> str:
+    """Black or white, whichever reads better on hex_color (WCAG relative luminance)."""
+    def channel(c: int) -> float:
+        c /= 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
+    luminance = 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+    return "#000000" if luminance > 0.179 else "#ffffff"
+
+
+def print_json(colors: dict) -> None:
+    """Plain JSON for scripts; in a terminal, rich highlighting with each color as its own swatch.
+
+    The terminal output is still valid JSON text (only ANSI styling is added), so it can be copied.
+    """
+    text = json.dumps(colors, indent=2, sort_keys=True)
+    if not sys.stdout.isatty():
+        print(text)
+        return
+    rendered = JSON(text).text
+    for match in _HEX_STRING.finditer(rendered.plain):
+        hex_color = match.group(1)
+        rendered.stylize(f"{_readable_on(hex_color)} on {hex_color}", match.start(1), match.end(1))
+    console.print(rendered, soft_wrap=True)
+
+
 def run(*args: str) -> int:
+    if args and args[0] in ("--json", "json"):
+        colors = get_cached_colors(str(WALLPAPER_PATH))
+        if not colors:
+            return 1
+        print_json(dict(colors))
+        return 0
     if args and args[0] == "ps1":
         print(ps1())
         return 0

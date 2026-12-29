@@ -75,6 +75,7 @@ wrp hue brightness <id> <percent>  # Set brightness <percent> for light <id>
 wrp hue theme <id>                 # Set color to THEME_PRIMARY for light <id>
 wrp get_colors                     # Get primary color from theme
 wrp get_colors ps1                 # Get PS1 prompt precomputed with style
+wrp get_colors --json              # Full palette as JSON (swatches in a terminal, plain when piped)
 wrp hue gui                        # Open graphical user interface
 wrp install bash                   # Install bash PS1 + fastfetch integration
 ```
